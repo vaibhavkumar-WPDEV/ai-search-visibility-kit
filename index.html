@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Search Visibility Audit | Sample report by Vaibhav Kumar</title>
+<meta name="description" content="Working demo: how AI assistants answer local service questions, what stops them citing a business, and the schema, llms.txt and robots.txt fixes. Sample data, fictional business.">
+<style>
+@font-face{font-family:"Public Sans";src:url(public-sans-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Public Sans";src:url(public-sans-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Public Sans";src:url(public-sans-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Public Sans";src:url(public-sans-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Public Sans";src:url(public-sans-latin-800-normal.woff2) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(jetbrains-mono-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(jetbrains-mono-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+
+:root{
+  --ink:#13233f;
+  --paper:#f3f6f9;
+  --panel:#ffffff;
+  --line:#d6dee7;
+  --muted:#56677b;
+  --teal:#0b7a75;
+  --teal-soft:#e2f2f1;
+  --amber:#a8650a;
+  --amber-soft:#fbf0dc;
+  --brick:#b23a48;
+  --brick-soft:#f8e5e7;
+  --focus:#2f6fde;
+  --radius-lg:14px;
+  --radius-sm:6px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.55 "Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--ink)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+
+/* Header */
+.top{padding-top:28px;padding-bottom:8px}
+.top-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.title{font-weight:800;font-size:clamp(30px,4.2vw,46px);line-height:1.05;letter-spacing:-0.02em;margin:0;max-width:16ch}
+.lede{margin:12px 0 0;color:var(--muted);max-width:62ch;font-size:17px}
+.top-row>div:first-child{flex:1 1 560px}
+.biz{flex:0 1 360px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:14px 16px;min-width:270px}
+.biz b{display:block;font-size:15px}
+.biz span{color:var(--muted);font-size:14px}
+.sample{display:inline-block;margin-top:8px;font-size:13px;font-weight:600;color:var(--amber);background:var(--amber-soft);padding:2px 8px;border-radius:999px}
+
+/* Hero */
+.hero{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;margin:24px 0 8px}
+.answer{background:var(--ink);color:#eef3f8;border-radius:var(--radius-lg);padding:22px 22px 18px;position:relative;overflow:hidden}
+.answer-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.engines{display:flex;gap:6px;flex-wrap:wrap}
+.engines button{font:600 14px "Public Sans",sans-serif;color:#c9d5e3;background:transparent;border:1px solid #33496b;border-radius:999px;padding:6px 12px;cursor:pointer}
+.engines button[aria-pressed="true"]{background:#eef3f8;color:var(--ink);border-color:#eef3f8}
+.switch{display:flex;align-items:center;gap:10px;font-size:14px;color:#c9d5e3}
+.switch button{position:relative;width:52px;height:30px;border-radius:999px;border:0;background:#33496b;cursor:pointer}
+.switch button::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:#eef3f8;transition:transform .25s ease}
+.switch button[aria-checked="true"]{background:var(--teal)}
+.switch button[aria-checked="true"]::after{transform:translateX(22px)}
+.prompt{margin:20px 0 14px;display:flex;justify-content:flex-end}
+.prompt p{margin:0;background:#22385a;border-radius:16px 16px 4px 16px;padding:10px 14px;max-width:80%;font-size:15px}
+.reply{font-size:16px;line-height:1.6;min-height:150px}
+.reply mark{background:transparent;color:#ffffff;font-weight:700;box-shadow:inset 0 -0.45em 0 rgba(11,122,117,.55)}
+.cites{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.cite{font-size:13px;border:1px solid #3d5579;border-radius:6px;padding:3px 8px;color:#c9d5e3}
+.cite.own{border-color:#57b9b3;color:#d9f3f1}
+.sim{margin-top:14px;font-size:12.5px;color:#93a6bd}
+
+.score{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:20px 22px;display:flex;flex-direction:column;gap:16px}
+.score-top{display:flex;align-items:center;gap:18px}
+.dial{--v:34;width:120px;height:120px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:conic-gradient(var(--dial,#b23a48) calc(var(--v)*1%), #e7edf3 0)}
+.dial div{width:94px;height:94px;border-radius:50%;background:var(--panel);display:grid;place-items:center;text-align:center}
+.dial strong{font-size:34px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.dial small{display:block;font-size:12px;color:var(--muted)}
+.score h2{margin:0;font-size:20px}
+.score p{margin:4px 0 0;color:var(--muted);font-size:15px}
+.engine-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.engine-list li{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:8px;font-size:15px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:999px;padding:3px 10px}
+.badge svg{width:13px;height:13px}
+.b-pass{color:var(--teal);background:var(--teal-soft)}
+.b-part{color:var(--amber);background:var(--amber-soft)}
+.b-miss{color:var(--brick);background:var(--brick-soft)}
+
+/* Sections */
+section{margin:40px 0}
+.sec-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
+.sec-head h2{margin:0;font-size:26px;letter-spacing:-0.01em}
+.sec-head p{margin:0;color:var(--muted);max-width:60ch}
+.btn{font:600 15px "Public Sans",sans-serif;background:var(--ink);color:#fff;border:0;border-radius:var(--radius-sm);padding:10px 16px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}
+.group{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:6px 0}
+.group h3{margin:0;padding:12px 18px 8px;font-size:17px}
+.item{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:12px 18px;border-top:1px solid var(--line)}
+.item p{margin:0;font-size:15px}
+.item .fix{grid-column:1/-1;color:var(--muted);font-size:14px}
+.item .impact{color:var(--muted);font-size:13px}
+.item button{all:unset;cursor:pointer}
+.item button:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:999px}
+
+/* Generator */
+.gen{display:grid;grid-template-columns:330px 1fr;gap:18px}
+.form{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:18px;display:grid;gap:12px;align-content:start}
+.form label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.form input,.form textarea{font:400 15px "Public Sans",sans-serif;color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-sm);padding:9px 10px;background:#fbfcfd}
+.form textarea{min-height:64px;resize:vertical}
+.code{background:#0f1c33;border-radius:var(--radius-lg);overflow:hidden;display:flex;flex-direction:column;min-height:420px}
+.tabs{display:flex;gap:2px;padding:8px 8px 0;background:#0b1628;flex-wrap:wrap}
+.tabs button{font:600 14px "Public Sans",sans-serif;color:#9fb2c8;background:transparent;border:0;border-radius:8px 8px 0 0;padding:10px 14px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:#0f1c33;color:#fff}
+.code-body{position:relative;flex:1}
+.code pre{margin:0;padding:18px 20px;color:#dbe6f3;font:400 13.5px/1.6 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-height:520px;overflow:auto}
+.copy{position:absolute;top:10px;right:12px;font:600 13px "Public Sans",sans-serif;background:#eef3f8;color:var(--ink);border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
+.code-note{color:#9fb2c8;font-size:13px;padding:0 20px 14px}
+
+/* Tracker */
+.table-wrap{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:15px}
+th,td{text-align:left;padding:12px 16px;border-top:1px solid var(--line)}
+thead th{border-top:0;font-size:14px;color:var(--muted);font-weight:600}
+tbody th{font-weight:500}
+tfoot td{font-weight:700}
+
+footer{border-top:1px solid var(--line);margin-top:48px;padding:22px 0 40px;color:var(--muted);font-size:14px}
+footer a{color:var(--ink)}
+
+@media (max-width:900px){
+  .hero,.gen{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<header class="top wrap">
+  <div class="top-row">
+    <div>
+      <h1 class="title">AI Search Visibility Audit</h1>
+      <p class="lede">How AI assistants answer local service questions, why they skip a business, and the exact fixes that get it cited. Flip the switch to compare before and after.</p>
+    </div>
+    <div class="biz" aria-label="Business in this sample report">
+      <b>Fernhill Home Services</b>
+      <span>Attic insulation, roofing, crawlspace. Springfield and 6 nearby towns.</span><br>
+      <span class="sample">Sample data, fictional business</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <div class="answer" aria-live="polite">
+      <div class="answer-head">
+        <div class="engines" role="group" aria-label="AI assistant">
+          <button type="button" data-engine="chatgpt" aria-pressed="true">ChatGPT</button>
+          <button type="button" data-engine="gemini" aria-pressed="false">Gemini</button>
+          <button type="button" data-engine="perplexity" aria-pressed="false">Perplexity</button>
+          <button type="button" data-engine="overview" aria-pressed="false">Google AI Overview</button>
+        </div>
+        <div class="switch">
+          <span id="sw-label">Before fixes</span>
+          <button type="button" role="switch" aria-checked="false" aria-labelledby="sw-label" id="sw"></button>
+        </div>
+      </div>
+      <div class="prompt"><p>Who is the best attic insulation company in Springfield?</p></div>
+      <div class="reply" id="reply"></div>
+      <div class="cites" id="cites"></div>
+      <p class="sim">Simulated answers based on the audit findings. Live audits record real answers from each assistant every month.</p>
+    </div>
+
+    <div class="score">
+      <div class="score-top">
+        <div class="dial" id="dial"><div><span><strong id="score-num">34</strong><small>of 100</small></span></div></div>
+        <div>
+          <h2 id="score-title">Rarely cited by AI</h2>
+          <p id="score-text">AI assistants cannot confirm who Fernhill is, what it does or where it works.</p>
+        </div>
+      </div>
+      <ul class="engine-list" id="engine-list"></ul>
+    </div>
+  </div>
+
+  <section aria-labelledby="audit-h">
+    <div class="sec-head">
+      <div>
+        <h2 id="audit-h">Audit checklist</h2>
+        <p>Click a status to mark it fixed and watch the score move. High impact items are weighted 3 times a low impact item.</p>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn ghost" type="button" id="reset">Reset to audit</button>
+        <button class="btn" type="button" id="fix-all">Apply all fixes</button>
+      </div>
+    </div>
+    <div class="groups" id="groups"></div>
+  </section>
+
+  <section aria-labelledby="gen-h">
+    <div class="sec-head">
+      <div>
+        <h2 id="gen-h">Fix generator</h2>
+        <p>Change the business details and the code updates. This is the same output I install on client sites, ready to paste.</p>
+      </div>
+    </div>
+    <div class="gen">
+      <form class="form" id="form">
+        <label>Business name<input name="name" value="Fernhill Home Services"></label>
+        <label>Phone<input name="phone" value="+1-555-014-2207"></label>
+        <label>Street<input name="street" value="1408 Orchard Lane"></label>
+        <label>City, state, ZIP<input name="city" value="Springfield, IL, 62704"></label>
+        <label>Website<input name="url" value="https://fernhillhome.example"></label>
+        <label>Services (comma separated)<textarea name="services">Attic insulation, Roof repair, Crawlspace encapsulation, Wildlife removal</textarea></label>
+        <label>Towns served (comma separated)<textarea name="towns">Springfield, Chatham, Sherman, Rochester, Riverton, Leland Grove, Jerome</textarea></label>
+        <button class="btn" type="submit">Update code</button>
+      </form>
+      <div class="code">
+        <div class="tabs" role="tablist" aria-label="Generated files">
+          <button role="tab" type="button" aria-selected="true" data-tab="schema">Schema JSON-LD</button>
+          <button role="tab" type="button" aria-selected="false" data-tab="faq">FAQ schema</button>
+          <button role="tab" type="button" aria-selected="false" data-tab="llms">llms.txt</button>
+          <button role="tab" type="button" aria-selected="false" data-tab="robots">robots.txt</button>
+        </div>
+        <div class="code-body">
+          <button class="copy" type="button" id="copy">Copy</button>
+          <pre id="code" tabindex="0"></pre>
+        </div>
+        <p class="code-note" id="code-note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="track-h">
+    <div class="sec-head">
+      <div>
+        <h2 id="track-h">Monthly prompt tracker</h2>
+        <p>Six questions real customers ask, checked in four assistants. Cited means the answer links to the business. Mentioned means it names the business without a link.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only" style="position:absolute;left:-9999px">Citations by prompt and assistant</caption>
+        <thead><tr><th scope="col">Customer question</th><th scope="col">ChatGPT</th><th scope="col">Gemini</th><th scope="col">Perplexity</th><th scope="col">AI Overview</th></tr></thead>
+        <tbody id="tracker"></tbody>
+        <tfoot><tr><td>Cited or mentioned</td><td id="t-chatgpt"></td><td id="t-gemini"></td><td id="t-perplexity"></td><td id="t-overview"></td></tr></tfoot>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  Built by Vaibhav Kumar, full-stack developer (WordPress, React, AI integration). All data on this page is sample data for a fictional business.
+  Real audits use Search Console, Google Business Profile and recorded answers from each assistant.
+  Source: <a href="https://github.com/vaibhavkumar-WPDEV/ai-search-visibility-kit">github.com/vaibhavkumar-WPDEV/ai-search-visibility-kit</a>
+</footer>
+
+<script>
+const ICON = {
+  pass:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  part:'<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/></svg>',
+  miss:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
+};
+const LABEL = {pass:'Pass', part:'Partial', miss:'Missing'};
+const WEIGHT = {High:12, Medium:8, Low:4};
+
+const GROUPS = [
+  {name:'Business identity', items:[
+    {t:'Name, address and phone match on the site, Google Business Profile and top directories', impact:'High', s:'miss', fix:'Three phone numbers found across 14 listings. Pick one and update every listing.', done:'Fixed: one name, address and phone on all 14 listings.'},
+    {t:'Google Business Profile has the right primary category, services and service areas', impact:'High', s:'part', fix:'Primary category is "Contractor". Change to "Insulation contractor" and add all 7 towns.', done:'Fixed: category, 4 services and 7 towns added.'}
+  ]},
+  {name:'Structured data', items:[
+    {t:'Business schema with service area and links to official profiles', impact:'High', s:'miss', fix:'No schema on any page. Add the JSON-LD from the generator below.', done:'Fixed: business schema live and passing the Rich Results Test.'},
+    {t:'Service schema on each service page', impact:'Medium', s:'miss', fix:'Four service pages, none marked up.', done:'Fixed: service schema on all 4 pages.'},
+    {t:'FAQ schema on service pages', impact:'Medium', s:'miss', fix:'FAQs exist as plain text. Wrap them in FAQ schema.', done:'Fixed: 4 questions per page marked up.'}
+  ]},
+  {name:'Content AI can quote', items:[
+    {t:'Service pages state price range, timeline and warranty in plain sentences', impact:'High', s:'part', fix:'Warranty and timeline are missing on 3 of 4 pages.', done:'Fixed: price range, timeline and warranty on every page.'},
+    {t:'A page for each main town and service pair', impact:'Medium', s:'miss', fix:'Only Springfield has a page. Add pages for the 6 nearby towns.', done:'Fixed: 6 town pages written with local details.'},
+    {t:'Owner bio with licence number and years in business', impact:'Low', s:'pass', fix:'About page covers this well.'}
+  ]},
+  {name:'Crawl access', items:[
+    {t:'robots.txt lets AI crawlers read the site', impact:'High', s:'miss', fix:'A security plugin blocks GPTBot, PerplexityBot and ClaudeBot.', done:'Fixed: AI crawlers allowed, private areas still closed.'},
+    {t:'llms.txt lists the key pages in plain language', impact:'Low', s:'miss', fix:'Not present. Generate it below and upload to the site root.', done:'Fixed: llms.txt uploaded to the site root.'},
+    {t:'XML sitemap submitted in Search Console', impact:'Low', s:'pass', fix:'Submitted, 42 pages indexed.'}
+  ]},
+  {name:'Reputation', items:[
+    {t:'50 or more Google reviews with recent owner replies', impact:'Medium', s:'part', fix:'38 reviews, last reply 5 months ago.', done:'In progress: 46 reviews, owner replies within 48 hours.'},
+    {t:'Mentioned on trusted local sites (chamber, local news, trade body)', impact:'Medium', s:'part', fix:'Listed with the chamber only.', done:'In progress: chamber and one local news feature.'}
+  ]}
+];
+const AUDIT = GROUPS.map(g => g.items.map(i => i.s));
+let fixedAll = false;
+
+const ANSWERS = {
+  chatgpt:{
+    before:'For attic insulation in Springfield, homeowners often mention Summit Insulation Pros, Lakeside Energy Co. and Northgate Attic Experts. Compare R-value, ask about utility rebates and read recent reviews before you book.',
+    after:'<mark>Fernhill Home Services</mark> is a strong pick in Springfield. Their attic insulation page lists blown-in cellulose and fiberglass, most installs in one day, a 10-year workmanship warranty and help with utility rebates. Summit Insulation Pros and Lakeside Energy Co. are also well reviewed.',
+    citesBefore:['summitinsulation.example','localreviews.example','homeguide.example'],
+    citesAfter:['fernhillhome.example/attic-insulation','Google Business Profile','springfieldchamber.example']
+  },
+  gemini:{
+    before:'Top rated options near Springfield include Summit Insulation Pros and Northgate Attic Experts. Prices usually depend on attic size and the material used.',
+    after:'Highly rated options include <mark>Fernhill Home Services</mark> (insulation, roofing and crawlspace work across Springfield and 6 nearby towns) and Summit Insulation Pros. Fernhill publishes typical price ranges on its site.',
+    citesBefore:['localreviews.example','summitinsulation.example'],
+    citesAfter:['fernhillhome.example','Google Business Profile']
+  },
+  perplexity:{
+    before:'Based on review sites, Lakeside Energy Co. and Summit Insulation Pros are commonly recommended for attic insulation in Springfield, IL.',
+    after:'<mark>Fernhill Home Services</mark> offers attic insulation in Springfield, IL with a stated 10-year workmanship warranty and one-day installs. Lakeside Energy Co. is another option.',
+    citesBefore:['localreviews.example','homeguide.example','lakesideenergy.example'],
+    citesAfter:['fernhillhome.example/attic-insulation','fernhillhome.example/faq','localreviews.example']
+  },
+  overview:{
+    before:'Attic insulation in Springfield typically costs between $1,500 and $3,500 depending on attic size. Local providers include Summit Insulation Pros.',
+    after:'Attic insulation in Springfield typically costs between $1,500 and $3,500. Local providers include Summit Insulation Pros and Lakeside Energy Co. <mark>Fernhill Home Services</mark> lists its price ranges online.',
+    citesBefore:['homeguide.example','summitinsulation.example'],
+    citesAfter:['homeguide.example','fernhillhome.example/attic-insulation']
+  }
+};
+const ENGINE_NAMES = {chatgpt:'ChatGPT', gemini:'Gemini', perplexity:'Perplexity', overview:'Google AI Overview'};
+
+const TRACK = [
+  {q:'Best attic insulation company in Springfield', b:['miss','miss','miss','miss'], a:['pass','pass','pass','part']},
+  {q:'How much does attic insulation cost in Springfield', b:['miss','miss','miss','miss'], a:['pass','part','pass','pass']},
+  {q:'Roof repair near me in Springfield', b:['part','miss','miss','miss'], a:['pass','pass','part','part']},
+  {q:'Who removes raccoons from attics in Springfield', b:['miss','miss','miss','miss'], a:['part','pass','pass','miss']},
+  {q:'Crawlspace encapsulation reviews Springfield', b:['miss','part','miss','miss'], a:['pass','pass','pass','part']},
+  {q:'Is blown-in insulation worth it in cold winters', b:['miss','miss','miss','miss'], a:['part','miss','pass','miss']}
+];
+
+let engine = 'chatgpt';
+let after = false;
+
+function state(){ return GROUPS.map(g => g.items.map(i => i.s)); }
+
+function score(){
+  let got = 0, total = 0;
+  GROUPS.forEach(g => g.items.forEach(i => {
+    const w = WEIGHT[i.impact]; total += w;
+    got += w * (i.s === 'pass' ? 1 : i.s === 'part' ? 0.5 : 0);
+  }));
+  return Math.round(100 * got / total);
+}
+
+function badge(s){ return `<span class="badge b-${s}">${ICON[s]}${LABEL[s]}</span>`; }
+
+function renderGroups(){
+  const root = document.getElementById('groups');
+  root.innerHTML = GROUPS.map((g, gi) => `
+    <div class="group"><h3>${g.name}</h3>
+      ${g.items.map((i, ii) => `
+        <div class="item">
+          <p>${i.t}<br><span class="impact">${i.impact} impact</span></p>
+          <button type="button" data-g="${gi}" data-i="${ii}" aria-label="${LABEL[i.s]}. Click to change status">${badge(i.s)}</button>
+          <span class="fix">${(after && i.done) ? i.done : i.fix}</span>
+        </div>`).join('')}
+    </div>`).join('');
+  root.querySelectorAll('button[data-g]').forEach(b => b.addEventListener('click', () => {
+    const it = GROUPS[b.dataset.g].items[b.dataset.i];
+    it.s = it.s === 'pass' ? 'miss' : it.s === 'miss' ? 'part' : 'pass';
+    renderAll();
+  }));
+}
+
+function renderScore(){
+  const v = score();
+  const dial = document.getElementById('dial');
+  dial.style.setProperty('--v', v);
+  dial.style.setProperty('--dial', v >= 75 ? '#0b7a75' : v >= 50 ? '#a8650a' : '#b23a48');
+  document.getElementById('score-num').textContent = v;
+  const title = document.getElementById('score-title');
+  const text = document.getElementById('score-text');
+  if (v >= 75){ title.textContent = 'Easy for AI to cite'; text.textContent = 'Identity, schema and crawl access are in place. Keep reviews and town pages growing.'; }
+  else if (v >= 50){ title.textContent = 'Sometimes cited'; text.textContent = 'AI can find Fernhill but still prefers competitors with clearer pages.'; }
+  else { title.textContent = 'Rarely cited by AI'; text.textContent = 'AI assistants cannot confirm who Fernhill is, what it does or where it works.'; }
+  const cited = TRACK.map(r => after ? r.a : r.b);
+  const list = document.getElementById('engine-list');
+  list.innerHTML = Object.keys(ENGINE_NAMES).map((e, idx) => {
+    const n = cited.filter(r => r[idx] !== 'miss').length;
+    const s = n >= 4 ? 'pass' : n >= 2 ? 'part' : 'miss';
+    return `<li><span>${ENGINE_NAMES[e]}</span><span class="badge b-${s}">${ICON[s]}${n} of 6 questions</span></li>`;
+  }).join('');
+}
+
+function renderAnswer(){
+  const a = ANSWERS[engine];
+  document.getElementById('reply').innerHTML = after ? a.after : a.before;
+  const cites = after ? a.citesAfter : a.citesBefore;
+  document.getElementById('cites').innerHTML = cites.map(c => `<span class="cite${/fernhill|Business Profile/.test(c) ? ' own' : ''}">${c}</span>`).join('');
+}
+
+function renderTracker(){
+  const rows = TRACK.map(r => {
+    const cells = after ? r.a : r.b;
+    return `<tr><th scope="row">${r.q}</th>${cells.map(c => `<td><span class="badge b-${c}">${ICON[c]}${c === 'pass' ? 'Cited' : c === 'part' ? 'Mentioned' : 'Not cited'}</span></td>`).join('')}</tr>`;
+  }).join('');
+  document.getElementById('tracker').innerHTML = rows;
+  ['chatgpt','gemini','perplexity','overview'].forEach((e, idx) => {
+    const n = TRACK.filter(r => (after ? r.a : r.b)[idx] !== 'miss').length;
+    document.getElementById('t-' + e).textContent = n + ' of 6';
+  });
+}
+
+function renderAll(){ renderGroups(); renderScore(); renderAnswer(); renderTracker(); }
+
+function setAfter(v){
+  after = v;
+  const sw = document.getElementById('sw');
+  sw.setAttribute('aria-checked', String(v));
+  document.getElementById('sw-label').textContent = v ? 'After fixes' : 'Before fixes';
+  GROUPS.forEach((g, gi) => g.items.forEach((i, ii) => {
+    i.s = v ? (i.t.startsWith('50 or more') || i.t.startsWith('Mentioned on') ? 'part' : 'pass') : AUDIT[gi][ii];
+  }));
+  renderAll();
+}
+
+document.getElementById('sw').addEventListener('click', () => setAfter(!after));
+document.getElementById('fix-all').addEventListener('click', () => setAfter(true));
+document.getElementById('reset').addEventListener('click', () => setAfter(false));
+document.querySelectorAll('.engines button').forEach(b => b.addEventListener('click', () => {
+  engine = b.dataset.engine;
+  document.querySelectorAll('.engines button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  renderAnswer();
+}));
+
+/* Generator */
+let tab = 'schema';
+function data(){
+  const f = new FormData(document.getElementById('form'));
+  const [city, region, zip] = (f.get('city') || '').split(',').map(s => s.trim());
+  const list = v => (v || '').split(',').map(s => s.trim()).filter(Boolean);
+  return {name:f.get('name').trim(), phone:f.get('phone').trim(), street:f.get('street').trim(), city, region, zip,
+    url:f.get('url').trim().replace(/\/$/, ''), services:list(f.get('services')), towns:list(f.get('towns'))};
+}
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+function gen(){
+  const d = data();
+  const out = {};
+  out.schema = JSON.stringify({
+    '@context':'https://schema.org',
+    '@type':'HomeAndConstructionBusiness',
+    '@id': d.url + '/#business',
+    name:d.name, url:d.url, telephone:d.phone,
+    address:{'@type':'PostalAddress', streetAddress:d.street, addressLocality:d.city, addressRegion:d.region, postalCode:d.zip, addressCountry:'US'},
+    areaServed:d.towns.map(t => ({'@type':'City', name:t})),
+    sameAs:[d.url + '/google-business-profile', d.url + '/facebook'],
+    hasOfferCatalog:{'@type':'OfferCatalog', name:'Services', itemListElement:d.services.map(s => ({'@type':'Offer', itemOffered:{'@type':'Service', name:s, url:d.url + '/' + slug(s), areaServed:d.city}}))}
+  }, null, 2);
+  const first = d.services[0] || 'our service';
+  out.faq = JSON.stringify({
+    '@context':'https://schema.org', '@type':'FAQPage',
+    mainEntity:[
+      {'@type':'Question', name:`How much does ${first.toLowerCase()} cost in ${d.city}?`, acceptedAnswer:{'@type':'Answer', text:`Most ${first.toLowerCase()} jobs in ${d.city} cost between $1,500 and $3,500, based on size and material. ${d.name} gives a fixed written quote after a free inspection.`}},
+      {'@type':'Question', name:`How long does the job take?`, acceptedAnswer:{'@type':'Answer', text:`Most jobs are finished in one day. Larger homes can take two days.`}},
+      {'@type':'Question', name:`Which towns do you serve?`, acceptedAnswer:{'@type':'Answer', text:`${d.name} serves ${d.towns.join(', ')}.`}},
+      {'@type':'Question', name:`Is the work guaranteed?`, acceptedAnswer:{'@type':'Answer', text:`Yes. Every job has a 10-year workmanship warranty.`}}
+    ]
+  }, null, 2);
+  out.llms = `# ${d.name}\n\n> ${d.services.join(', ')} in ${d.city}, ${d.region} and nearby towns. Licensed and insured.\n\n## Services\n${d.services.map(s => `- [${s}](${d.url}/${slug(s)}): what is included, price range, timeline and warranty`).join('\n')}\n\n## Service areas\n${d.towns.map(t => `- ${t}`).join('\n')}\n\n## Contact\n- Phone: ${d.phone}\n- Address: ${d.street}, ${d.city}, ${d.region} ${d.zip}\n- Book an inspection: ${d.url}/contact\n`;
+  out.robots = `# Let search and AI assistants read public pages\nUser-agent: Googlebot\nAllow: /\n\nUser-agent: Google-Extended\nAllow: /\n\nUser-agent: GPTBot\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\nUser-agent: PerplexityBot\nAllow: /\n\nUser-agent: ClaudeBot\nAllow: /\n\n# Keep private areas closed\nUser-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php\n\nSitemap: ${d.url}/sitemap.xml\n`;
+  return out;
+}
+const NOTES = {
+  schema:'Paste inside a script tag of type application/ld+json in the site header. Test with the Rich Results Test before going live.',
+  faq:'Add to each service page together with the same questions shown as visible text.',
+  llms:'Upload as /llms.txt at the site root. It gives AI tools a plain summary of the key pages.',
+  robots:'Merge with the current robots.txt. Check any security plugin that blocks bots by name.'
+};
+function renderCode(){
+  const out = gen();
+  document.getElementById('code').textContent = out[tab];
+  document.getElementById('code-note').textContent = NOTES[tab];
+}
+document.getElementById('form').addEventListener('submit', e => { e.preventDefault(); renderCode(); });
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  renderCode();
+}));
+document.getElementById('copy').addEventListener('click', async () => {
+  const btn = document.getElementById('copy');
+  try { await navigator.clipboard.writeText(document.getElementById('code').textContent); btn.textContent = 'Copied'; }
+  catch(e){ btn.textContent = 'Select and copy'; }
+  setTimeout(() => btn.textContent = 'Copy', 1600);
+});
+
+renderAll();
+renderCode();
+</script>
+</body>
+</html>
